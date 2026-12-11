@@ -1,267 +1,188 @@
-import type { Metadata } from "next";
-import Link from "next/link";
-import { notFound } from "next/navigation";
-import dbConnect from "@/lib/mongodb";
-import Package from "@/models/Package";
+"use client";
+
+import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { useForm } from 'react-hook-form';
 import { 
-  ArrowLeft, CalendarCheck, CheckCircle2, Sparkles, 
-  ShieldCheck, Clock, Users, ArrowRight 
-} from "lucide-react";
+  Calendar as CalendarIcon, MapPin, User, Phone, Mail, 
+  ArrowRight, ShieldCheck, Sparkles, Clock 
+} from 'lucide-react';
+import toast, { Toaster } from 'react-hot-toast';
 
-export const dynamic = "force-dynamic";
-
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://revelacion-app.vercel.app";
-
-interface PageProps {
-  params: Promise<{ slug: string }>;
-}
-
-// ... (Tu interfaz de TS se queda igual)
-interface PackageDetail {
-  _id: string;
+interface BookingFormData {
   name: string;
-  slug: string;
-  category?: string;
-  basePrice: number;
-  depositPrice?: number;
-  durationHours?: number;
-  maxGuests?: number;
-  shortDescription?: string;
-  description?: string;
-  highlights?: string[];
-  featured?: boolean;
-  media?: Array<{ url?: string; alt?: string }>;
-  seo?: {
-    h1?: string;
-    h2?: string;
-    metaDescription?: string;
-  };
-  seoTitle?: string;
-  seoDescription?: string;
+  phone: string;
+  email: string;
+  eventAddress: string;
+  eventDate: string;
 }
 
-function formatMXN(amount: number) {
-  return new Intl.NumberFormat("es-MX", {
-    style: "currency",
-    currency: "MXN",
-    maximumFractionDigits: 0,
-  }).format(amount || 0);
-}
+export default function AgendarPage({ params }: { params: { packageId: string } }) {
+  const router = useRouter();
+  const [isLoading, setIsLoading] = useState(false);
+  const { register, handleSubmit, formState: { errors } } = useForm<BookingFormData>();
 
-async function getPackageBySlug(slug: string): Promise<PackageDetail | null> {
-  await dbConnect();
-  const doc = await Package.findOne({ slug, isActive: true }).lean();
-  if (!doc) return null;
-  return JSON.parse(JSON.stringify(doc));
-}
+  const onSubmit = async (data: BookingFormData) => {
+    setIsLoading(true);
+    try {
+      const response = await fetch('/api/bookings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          packageId: params.packageId,
+          clientInfo: {
+            name: data.name,
+            phone: data.phone,
+            email: data.email,
+            eventAddress: data.eventAddress,
+          },
+          eventDate: data.eventDate
+        }),
+      });
 
-export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
-  // ... (Tu lógica de metadata SEO intacta)
-  const { slug } = await params;
-  const pkg = await getPackageBySlug(slug);
+      const result = await response.json();
 
-  if (!pkg) {
-    return {
-      title: "Paquete no encontrado | Revelación",
-      description: "El paquete solicitado no está disponible actualmente.",
-    };
-  }
-
-  const title = pkg.seo?.h1 || pkg.seoTitle || `${pkg.name} | Revelación CDMX`;
-  const description = pkg.seo?.metaDescription || pkg.seoDescription || pkg.shortDescription || pkg.description || `Conoce los detalles y reserva ${pkg.name} para tu evento.`;
-  const canonicalUrl = `${SITE_URL}/paquetes/${pkg.slug}`;
-  const imageUrl = pkg.media?.[0]?.url;
-
-  return {
-    title,
-    description,
-    alternates: { canonical: canonicalUrl },
-    openGraph: {
-      title,
-      description,
-      url: canonicalUrl,
-      type: "website",
-      ...(imageUrl ? { images: [{ url: imageUrl, alt: pkg.media?.[0]?.alt || title }] } : {}),
-    },
-  };
-}
-
-export default async function PaqueteDetallePage({ params }: PageProps) {
-  const { slug } = await params;
-  const pkg = await getPackageBySlug(slug);
-
-  if (!pkg) notFound();
-
-  const h1Text = pkg.seo?.h1 || pkg.name;
-  const h2Text = pkg.seo?.h2 || `Montaje VIP de ${pkg.category || "Revelación"}`;
-  // Si no hay imagen, ponemos una de stock premium de humo
-  const coverImage = pkg.media?.[0]?.url || "https://images.unsplash.com/photo-1514525253161-7a46d19cd819?q=80&w=2000&auto=format&fit=crop";
-  const pageUrl = `${SITE_URL}/paquetes/${pkg.slug}`;
-
-  // ... (Tu JSON-LD para SEO se queda igual)
-  const productJsonLd = {
-    "@context": "https://schema.org",
-    "@type": "Product",
-    name: h1Text,
-    description: pkg.seo?.metaDescription || pkg.description || `Paquete ${pkg.name} disponible para reserva.`,
-    image: [coverImage],
-    category: pkg.category || "Eventos de Revelación",
-    brand: { "@type": "Brand", name: "Revelación CDMX" },
-    offers: {
-      "@type": "Offer",
-      url: pageUrl,
-      priceCurrency: "MXN",
-      price: pkg.basePrice || 0,
-      availability: "https://schema.org/InStock",
-    },
-  };
-
-  const breadcrumbJsonLd = {
-    "@context": "https://schema.org",
-    "@type": "BreadcrumbList",
-    itemListElement: [
-      { "@type": "ListItem", position: 1, name: "Inicio", item: SITE_URL },
-      { "@type": "ListItem", position: 2, name: "Paquetes", item: `${SITE_URL}/paquetes` },
-      { "@type": "ListItem", position: 3, name: pkg.name, item: pageUrl },
-    ],
+      if (response.ok) {
+        // Redirigimos a la página de pago
+        router.push(`/reservar/${params.packageId}/pago?bookingId=${result.bookingId}`);
+      } else {
+        toast.error(`Error: ${result.error}`);
+        setIsLoading(false);
+      }
+    } catch (error) {
+      toast.error("Error de conexión. Intenta de nuevo.");
+      setIsLoading(false);
+    }
   };
 
   return (
-    <main className="min-h-screen bg-[#020617] text-slate-50 relative pb-24">
-      {/* Scripts SEO */}
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(productJsonLd) }} />
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }} />
-
-      {/* 🔮 RUIDO DE FONDO (Igual que el home) */}
-      <div className="pointer-events-none fixed inset-0 z-0 h-full w-full opacity-20 mix-blend-overlay bg-[url('https://grainy-gradients.vercel.app/noise.svg')]"></div>
+    <div className="min-h-screen bg-[#020617] pt-32 pb-24 px-4 sm:px-6 relative flex flex-col items-center justify-center font-sans text-slate-50 selection:bg-amber-500/30">
       
-      {/* IMAGEN HERO ARRIBA (Blur Efecto Cinematográfico) */}
-      <div className="relative w-full h-[50vh] md:h-[60vh] z-10 overflow-hidden bg-[#020617]">
-        <img src={coverImage} alt={h1Text} className="absolute inset-0 w-full h-full object-cover object-center filter contrast-125 opacity-70" />
-        <div className="absolute inset-0 bg-gradient-to-b from-transparent via-[#020617]/60 to-[#020617]"></div>
+      {/* 🔮 RUIDO Y LUCES DE FONDO */}
+      <div className="pointer-events-none fixed inset-0 z-0 h-full w-full opacity-20 mix-blend-overlay bg-[url('https://grainy-gradients.vercel.app/noise.svg')]"></div>
+      <div className="absolute top-0 right-0 w-[600px] h-[600px] bg-cyan-600/10 blur-[120px] rounded-full pointer-events-none"></div>
+      <div className="absolute bottom-0 left-0 w-[600px] h-[600px] bg-rose-600/10 blur-[120px] rounded-full pointer-events-none"></div>
+
+      <Toaster 
+        position="top-center" 
+        toastOptions={{
+          style: { background: '#0a0f1e', color: '#fff', border: '1px solid #1e293b' },
+          success: { iconTheme: { primary: '#10b981', secondary: '#fff' } },
+          error: { iconTheme: { primary: '#ef4444', secondary: '#fff' } },
+        }} 
+      />
+
+      {/* HEADER DEL FORMULARIO */}
+      <div className="relative z-10 text-center mb-10 space-y-4 max-w-xl mx-auto">
+        <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest bg-amber-500/10 text-amber-400 border border-amber-500/30 shadow-[0_0_20px_rgba(217,119,6,0.2)]">
+          <Sparkles size={14} /> Reserva VIP
+        </div>
+        <h1 className="text-3xl sm:text-5xl font-black text-white tracking-tighter uppercase">
+          Coordenadas del <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-400 to-rose-400 italic font-serif font-light">Evento</span>
+        </h1>
+        <p className="text-slate-400 text-sm font-light">
+          Paso 1 de 2: Compártenos los detalles de logística para asegurar la fecha de tu montaje.
+        </p>
       </div>
 
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 relative z-20 -mt-32 md:-mt-48">
+      {/* TARJETA DEL FORMULARIO (Glassmorphism) */}
+      <div className="relative z-10 w-full max-w-2xl bg-[#0a0f1e]/80 backdrop-blur-2xl border border-slate-800 rounded-[2.5rem] shadow-[0_0_50px_rgba(0,0,0,0.5)] overflow-hidden">
         
-        {/* BOTÓN REGRESAR */}
-        <Link href="/#coleccion-estrella" className="inline-flex items-center gap-2 text-xs uppercase tracking-widest font-bold text-slate-400 hover:text-cyan-400 transition-colors mb-8 backdrop-blur-md bg-[#020617]/50 py-2 px-4 rounded-full border border-white/5">
-          <ArrowLeft size={16} /> Volver a Colección
-        </Link>
+        {/* Banner Superior de Seguridad */}
+        <div className="bg-slate-900/50 border-b border-slate-800 p-6 flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <ShieldCheck className="text-emerald-400" size={24} />
+            <div>
+              <p className="text-xs font-bold text-white uppercase tracking-widest">Información Encriptada</p>
+              <p className="text-[10px] text-slate-400">Tus datos están protegidos.</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 bg-black/40 px-4 py-2 rounded-xl border border-white/5">
+            <Clock size={14} className="text-amber-500" />
+            <span className="text-[10px] font-bold text-slate-300 uppercase tracking-wider">Demanda Alta</span>
+          </div>
+        </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 md:gap-16 items-start">
+        <form onSubmit={handleSubmit(onSubmit)} className="p-6 md:p-10 space-y-8">
           
-          {/* COLUMNA IZQUIERDA: CONTENIDO */}
-          <div className="lg:col-span-7 space-y-10">
+          {/* SECCIÓN 1: DATOS PERSONALES */}
+          <div className="space-y-5">
+            <h3 className="text-xs font-black text-cyan-500 uppercase tracking-[0.2em] flex items-center gap-3">
+              1. Datos del Contacto <div className="h-px flex-1 bg-gradient-to-r from-cyan-500/30 to-transparent"></div>
+            </h3>
             
-            {/* Títulos y Badges */}
-            <div className="space-y-4">
-              <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest bg-cyan-500/10 text-cyan-400 border border-cyan-500/30">
-                <Sparkles size={14} /> {h2Text}
+            <div className="relative group">
+              <User className="absolute top-4 left-4 text-slate-500 group-focus-within:text-cyan-400 transition-colors" size={20} />
+              <input 
+                {...register("name", { required: true })}
+                className="w-full bg-black/40 border border-slate-700 rounded-2xl pl-12 p-4 text-white placeholder:text-slate-600 focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 focus:outline-none transition-all"
+                placeholder="Nombre Completo"
+              />
+              {errors.name && <span className="absolute -bottom-5 left-4 text-[10px] text-rose-500">Este campo es obligatorio</span>}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+              <div className="relative group">
+                <Phone className="absolute top-4 left-4 text-slate-500 group-focus-within:text-cyan-400 transition-colors" size={20} />
+                <input 
+                  type="tel"
+                  {...register("phone", { required: true })}
+                  className="w-full bg-black/40 border border-slate-700 rounded-2xl pl-12 p-4 text-white placeholder:text-slate-600 focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 focus:outline-none transition-all"
+                  placeholder="WhatsApp"
+                />
               </div>
-              <h1 className="text-4xl sm:text-5xl md:text-6xl font-black tracking-tighter text-white leading-tight">
-                {h1Text}
-              </h1>
-              <p className="text-lg md:text-xl text-slate-300 font-light leading-relaxed">
-                {pkg.shortDescription || "La experiencia definitiva para revelar el sexo de tu bebé de manera segura y espectacular."}
-              </p>
-            </div>
-
-            {/* Ficha Técnica (Duración, Invitados) */}
-            <div className="flex flex-wrap gap-4 pt-2">
-              {pkg.durationHours && (
-                <div className="flex items-center gap-3 bg-white/5 border border-white/10 rounded-2xl p-4 flex-1 min-w-[140px]">
-                  <div className="w-10 h-10 rounded-full bg-slate-800 flex items-center justify-center text-slate-400"><Clock size={20}/></div>
-                  <div><p className="text-[10px] uppercase text-slate-500 font-bold">Duración</p><p className="text-sm font-semibold">{pkg.durationHours} hrs de montaje</p></div>
-                </div>
-              )}
-              {pkg.maxGuests && (
-                <div className="flex items-center gap-3 bg-white/5 border border-white/10 rounded-2xl p-4 flex-1 min-w-[140px]">
-                  <div className="w-10 h-10 rounded-full bg-slate-800 flex items-center justify-center text-slate-400"><Users size={20}/></div>
-                  <div><p className="text-[10px] uppercase text-slate-500 font-bold">Recomendado</p><p className="text-sm font-semibold">Hasta {pkg.maxGuests} personas</p></div>
-                </div>
-              )}
-            </div>
-
-            {/* Detalles Extendidos */}
-            <div className="prose prose-invert max-w-none text-slate-300 font-light leading-relaxed whitespace-pre-line text-base">
-              {pkg.description}
-            </div>
-
-            {/* Lo que incluye (Highlights) */}
-            {Array.isArray(pkg.highlights) && pkg.highlights.length > 0 && (
-              <div className="bg-slate-900/50 backdrop-blur-md border border-slate-800 rounded-3xl p-8 space-y-6">
-                <h3 className="text-xl font-bold text-white flex items-center gap-3">
-                  ¿Qué incluye exactamente?
-                </h3>
-                <ul className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  {pkg.highlights.map((item, idx) => (
-                    <li key={idx} className="flex items-start gap-3 bg-black/40 p-4 rounded-2xl border border-white/5">
-                      <CheckCircle2 size={20} className="text-amber-500 shrink-0 mt-0.5" />
-                      <span className="text-sm text-slate-300 leading-snug">{item}</span>
-                    </li>
-                  ))}
-                </ul>
+              <div className="relative group">
+                <Mail className="absolute top-4 left-4 text-slate-500 group-focus-within:text-cyan-400 transition-colors" size={20} />
+                <input 
+                  type="email"
+                  {...register("email", { required: true })}
+                  className="w-full bg-black/40 border border-slate-700 rounded-2xl pl-12 p-4 text-white placeholder:text-slate-600 focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 focus:outline-none transition-all"
+                  placeholder="Correo Electrónico"
+                />
               </div>
-            )}
+            </div>
           </div>
 
-          {/* COLUMNA DERECHA: TARJETA DE CHECKOUT STICKY */}
-          <aside className="lg:col-span-5 relative">
-            <div className="sticky top-24 bg-[#0a0f1e]/80 backdrop-blur-2xl border border-slate-700 rounded-[2.5rem] p-8 shadow-[0_0_50px_rgba(0,0,0,0.5)] overflow-hidden">
-              
-              {/* Brillo decorativo */}
-              <div className="absolute top-0 right-0 w-64 h-64 bg-cyan-500/10 blur-[80px] rounded-full pointer-events-none"></div>
-
-              <div className="relative z-10 space-y-8">
-                {/* Cabecera Precio */}
-                <div>
-                  <p className="text-xs font-black text-slate-400 uppercase tracking-[0.2em] mb-3">Inversión Total</p>
-                  <div className="flex items-baseline gap-2">
-                    <span className="text-5xl font-black text-white">{formatMXN(pkg.basePrice)}</span>
-                    <span className="text-lg font-normal text-slate-500">MXN</span>
-                  </div>
-                </div>
-
-                <hr className="border-slate-800" />
-
-                {/* Info de Anticipo */}
-                <div className="space-y-4">
-                  {typeof pkg.depositPrice === "number" && pkg.depositPrice > 0 ? (
-                    <div className="flex gap-4 p-4 rounded-2xl bg-cyan-500/10 border border-cyan-500/20">
-                      <ShieldCheck className="text-cyan-400 shrink-0" size={24} />
-                      <div>
-                        <p className="text-sm font-bold text-cyan-100">Aparta con solo {formatMXN(pkg.depositPrice)}</p>
-                        <p className="text-xs text-cyan-500/70 mt-1 leading-relaxed">El resto se liquida 3 días antes de tu evento. Asegura tu fecha hoy mismo.</p>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="flex gap-4 p-4 rounded-2xl bg-slate-800/50 border border-slate-700">
-                      <ShieldCheck className="text-slate-400 shrink-0" size={24} />
-                      <p className="text-xs text-slate-400 leading-relaxed">Reserva 100% segura. Coordina la fecha directamente en el calendario.</p>
-                    </div>
-                  )}
-                </div>
-
-                {/* MEGA BOTÓN DE RESERVA */}
-                <Link
-                  href={`/reservar/${pkg._id}`}
-                  className="group relative w-full flex items-center justify-center gap-3 py-5 rounded-2xl bg-gradient-to-r from-amber-500 to-amber-600 text-black font-black text-sm uppercase tracking-widest overflow-hidden hover:scale-[1.02] transition-transform shadow-[0_10px_30px_rgba(217,119,6,0.3)]"
-                >
-                  <div className="absolute inset-0 bg-white/20 translate-y-full group-hover:translate-y-0 transition-transform duration-500"></div>
-                  <CalendarCheck size={20} className="relative z-10" />
-                  <span className="relative z-10">Reservar mi Fecha</span>
-                  <ArrowRight size={18} className="relative z-10 group-hover:translate-x-1 transition-transform" />
-                </Link>
-
-                <p className="text-center text-[10px] uppercase tracking-widest text-slate-600 font-bold">
-                  Pagos cifrados con Stripe & MercadoPago
-                </p>
-              </div>
+          {/* SECCIÓN 2: LOGÍSTICA DEL EVENTO */}
+          <div className="space-y-5 pt-4">
+            <h3 className="text-xs font-black text-rose-400 uppercase tracking-[0.2em] flex items-center gap-3">
+              2. Lugar y Fecha <div className="h-px flex-1 bg-gradient-to-r from-rose-400/30 to-transparent"></div>
+            </h3>
+            
+            <div className="relative group">
+              <MapPin className="absolute top-4 left-4 text-slate-500 group-focus-within:text-rose-400 transition-colors" size={20} />
+              <input 
+                {...register("eventAddress", { required: true })}
+                className="w-full bg-black/40 border border-slate-700 rounded-2xl pl-12 p-4 text-white placeholder:text-slate-600 focus:border-rose-400 focus:ring-1 focus:ring-rose-400 focus:outline-none transition-all"
+                placeholder="Dirección del Evento (Salón, Jardín o Casa)"
+              />
             </div>
-          </aside>
 
-        </div>
+            <div className="relative group">
+              <CalendarIcon className="absolute top-4 left-4 text-slate-500 group-focus-within:text-rose-400 transition-colors z-10" size={20} />
+              <input 
+                type="datetime-local"
+                {...register("eventDate", { required: true })}
+                className="w-full bg-black/40 border border-slate-700 rounded-2xl pl-12 p-4 text-white placeholder:text-slate-600 focus:border-rose-400 focus:ring-1 focus:ring-rose-400 focus:outline-none transition-all [color-scheme:dark]" // Truco CSS para que el calendario nativo salga oscuro
+              />
+            </div>
+          </div>
+
+          {/* BOTÓN DE ACCIÓN */}
+          <button 
+            type="submit" 
+            disabled={isLoading}
+            className="group relative w-full flex items-center justify-center gap-3 py-5 mt-6 rounded-2xl bg-gradient-to-r from-amber-500 to-amber-600 text-black font-black text-sm uppercase tracking-widest overflow-hidden hover:scale-[1.02] transition-transform shadow-[0_10px_30px_rgba(217,119,6,0.3)] disabled:opacity-50 disabled:hover:scale-100"
+          >
+            <div className="absolute inset-0 bg-white/20 translate-y-full group-hover:translate-y-0 transition-transform duration-500"></div>
+            <span className="relative z-10">
+              {isLoading ? 'Asegurando Fecha...' : 'Continuar al Pago'}
+            </span>
+            {!isLoading && <ArrowRight size={18} className="relative z-10 group-hover:translate-x-1 transition-transform" />}
+          </button>
+        </form>
+
       </div>
-    </main>
+    </div>
   );
 }
