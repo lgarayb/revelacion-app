@@ -1,0 +1,127 @@
+Need to install the following packages:
+tree-node-cli@1.6.0
+Ok to proceed? (y) 
+revelacion-app
+├── AGENTS.md
+├── README.md
+├── eslint.config.mjs
+├── estructura-revelacion.txt
+├── estructura.txt
+├── next-env.d.ts
+├── next.config.ts
+├── package-lock.json
+├── package.json
+├── public
+│   ├── file.svg
+│   ├── globe.svg
+│   ├── vercel.svg
+│   └── window.svg
+├── sentry.client.config.ts
+├── sentry.server.config.ts
+├── src
+│   ├── app
+│   │   ├── (admin)
+│   │   │   ├── admin
+│   │   │   │   ├── agente-ia
+│   │   │   │   │   └── page.tsx
+│   │   │   │   ├── calendario
+│   │   │   │   │   └── page.tsx
+│   │   │   │   ├── inventario
+│   │   │   │   │   └── page.tsx
+│   │   │   │   ├── live
+│   │   │   │   │   └── page.tsx
+│   │   │   │   ├── page.tsx
+│   │   │   │   └── paquetes
+│   │   │   │       ├── nuevo
+│   │   │   │       └── page.tsx
+│   │   │   └── layout.tsx
+│   │   ├── (client)
+│   │   │   ├── layout.tsx
+│   │   │   ├── legal
+│   │   │   │   └── page.tsx
+│   │   │   ├── page.tsx
+│   │   │   ├── paquetes
+│   │   │   │   ├── [slug]
+│   │   │   │   │   └── page.tsx
+│   │   │   │   └── page.tsx
+│   │   │   ├── reservar
+│   │   │   │   └── [packageId]
+│   │   │   │       ├── addons
+│   │   │   │       ├── firma
+│   │   │   │       ├── page.tsx
+│   │   │   │       └── pago
+│   │   │   ├── secreto
+│   │   │   │   └── [token]
+│   │   │   │       └── page.tsx
+│   │   │   └── success
+│   │   │       └── page.tsx
+│   │   ├── (cuadrilla)
+│   │   │   └── cuadrilla
+│   │   │       └── [eventoId]
+│   │   │           └── page.tsx
+│   │   ├── api
+│   │   │   ├── auth
+│   │   │   ├── bookings
+│   │   │   │   └── route.ts
+│   │   │   ├── cloudinary
+│   │   │   │   └── sign
+│   │   │   │       └── route.ts
+│   │   │   ├── email
+│   │   │   │   └── route.ts
+│   │   │   ├── groq
+│   │   │   │   └── chat
+│   │   │   │       └── route.ts
+│   │   │   ├── mercadopago
+│   │   │   │   ├── create-preference
+│   │   │   │   │   └── route.ts
+│   │   │   │   └── webhook
+│   │   │   │       └── route.ts
+│   │   │   ├── paquetes
+│   │   │   │   └── route.ts
+│   │   │   ├── robots.ts
+│   │   │   ├── secreto
+│   │   │   │   └── resolve
+│   │   │   │       └── route.ts
+│   │   │   ├── stripe
+│   │   │   │   ├── create-intent
+│   │   │   │   │   └── route.ts
+│   │   │   │   └── webhook
+│   │   │   │       └── route.ts
+│   │   │   └── whatsapp
+│   │   │       └── webhook
+│   │   │           └── route.ts
+│   │   ├── favicon.ico
+│   │   ├── globals.css
+│   │   ├── layout.tsx
+│   │   ├── page.tsx
+│   │   └── sitemap.ts
+│   ├── components
+│   │   ├── admin
+│   │   ├── client
+│   │   │   ├── LandingClient.tsx
+│   │   │   └── PaqueteCard.tsx
+│   │   ├── forms
+│   │   ├── layout
+│   │   ├── seo
+│   │   │   └── Analytics.tsx
+│   │   └── ui
+│   ├── lib
+│   │   ├── brevo.ts
+│   │   ├── cloudinary.ts
+│   │   ├── evolution.ts
+│   │   ├── gcal.ts
+│   │   ├── groq.ts
+│   │   ├── mercadopago.ts
+│   │   ├── mongodb.ts
+│   │   ├── stripe.ts
+│   │   └── utils.ts
+│   ├── models
+│   │   ├── Asset.ts
+│   │   ├── Booking.ts
+│   │   ├── Contract.ts
+│   │   ├── Package.ts
+│   │   └── Secret.ts
+│   ├── proxy.ts
+│   └── types
+│       ├── index.d.ts
+└── tsconfig.json
