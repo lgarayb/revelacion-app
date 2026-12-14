@@ -57,13 +57,21 @@ const titleVariants: Variants = {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type LandingPackage = any;
 
+type SocialIcon = ComponentType<{ className?: string }>;
+
+interface SocialCandidate {
+  icon: SocialIcon;
+  name: string;
+  url?: string;
+}
+
 interface SocialLink {
-  icon: ComponentType<{ className?: string }>;
+  icon: SocialIcon;
   name: string;
   url: string;
 }
 
-const SOCIAL_LINKS = [
+const SOCIAL_CANDIDATES: SocialCandidate[] = [
   {
     icon: Instagram,
     name: "Instagram",
@@ -75,7 +83,9 @@ const SOCIAL_LINKS = [
     name: "Facebook",
     url: process.env.NEXT_PUBLIC_FACEBOOK_URL,
   },
-].filter(
+];
+
+const SOCIAL_LINKS: SocialLink[] = SOCIAL_CANDIDATES.filter(
   (social): social is SocialLink =>
     typeof social.url === "string" && social.url.length > 0
 );
@@ -760,24 +770,27 @@ export default function LandingClient({
             </motion.div>
 
             <div className="flex flex-wrap justify-center gap-6 md:gap-10">
-              {SOCIAL_LINKS.map((social) => (
-                <motion.a
-                  key={social.name}
-                  href={social.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={`Síguenos en ${social.name}`}
-                  whileHover={{ y: -15, scale: 1.05 }}
-                  transition={{ type: "spring", stiffness: 300 }}
-                  className="group relative flex flex-col items-center justify-center w-36 h-36 md:w-48 md:h-48 bg-gradient-to-b from-white/[0.02] to-transparent backdrop-blur-md rounded-[2.5rem] border border-slate-800 hover:border-cyan-500/50 shadow-2xl overflow-hidden"
-                >
-                  <div className="absolute inset-0 bg-cyan-500/10 translate-y-full group-hover:translate-y-0 transition-transform duration-500 ease-out"></div>
-                  <social.icon className="w-10 h-10 md:w-12 md:h-12 text-slate-500 group-hover:text-cyan-400 transition-colors duration-300 mb-5 relative z-10" />
-                  <span className="text-white font-bold text-[10px] md:text-xs uppercase tracking-[0.2em] relative z-10">
-                    {social.name}
-                  </span>
-                </motion.a>
-              ))}
+              {SOCIAL_LINKS.map((social) => {
+                const Icon = social.icon;
+                return (
+                  <motion.a
+                    key={social.name}
+                    href={social.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={`Síguenos en ${social.name}`}
+                    whileHover={{ y: -15, scale: 1.05 }}
+                    transition={{ type: "spring", stiffness: 300 }}
+                    className="group relative flex flex-col items-center justify-center w-36 h-36 md:w-48 md:h-48 bg-gradient-to-b from-white/[0.02] to-transparent backdrop-blur-md rounded-[2.5rem] border border-slate-800 hover:border-cyan-500/50 shadow-2xl overflow-hidden"
+                  >
+                    <div className="absolute inset-0 bg-cyan-500/10 translate-y-full group-hover:translate-y-0 transition-transform duration-500 ease-out"></div>
+                    <Icon className="w-10 h-10 md:w-12 md:h-12 text-slate-500 group-hover:text-cyan-400 transition-colors duration-300 mb-5 relative z-10" />
+                    <span className="text-white font-bold text-[10px] md:text-xs uppercase tracking-[0.2em] relative z-10">
+                      {social.name}
+                    </span>
+                  </motion.a>
+                );
+              })}
             </div>
           </div>
         </section>
