@@ -1,18 +1,21 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ArrowRight, CalendarCheck, PlayCircle, Sparkles } from "lucide-react";
 import dbConnect from "@/lib/mongodb";
 import Package from "@/models/Package";
-import { ArrowRight, Sparkles, CalendarCheck } from "lucide-react";
+import { getCoverMedia, type MediaLike } from "@/lib/cloudinary";
 
-export const dynamic = "force-dynamic";
+// ISR: se regenera cada 5 min y al instante al crear un paquete
+export const revalidate = 300;
 
-const SITE_URL =
-  process.env.NEXT_PUBLIC_SITE_URL || "https://revelacion-app.vercel.app";
+const SITE_URL = (
+  process.env.NEXT_PUBLIC_SITE_URL || "https://revelacion-app.vercel.app"
+).replace(/\/$/, "");
 
 export const metadata: Metadata = {
   title: "Paquetes y Montajes de Revelación de Género | Revelación",
   description:
-    "Explora nuestros paquetes de revelación de género, extintores de polvo holi, humo y montajes con reserva en línea y atención en sitio.",
+    "Explora nuestros paquetes de revelación de género: pirotecnia fría, humo de colores y polvo holi, con reserva en línea y montaje a domicilio en CDMX y EdoMéx.",
   alternates: {
     canonical: `${SITE_URL}/paquetes`,
   },
@@ -21,11 +24,12 @@ export const metadata: Metadata = {
     description:
       "Montajes listos para tu evento con precios transparentes y reserva inmediata.",
     url: `${SITE_URL}/paquetes`,
+    locale: "es_MX",
     type: "website",
   },
 };
 
-interface ClientPackageItem {
+interface CatalogPackage {
   _id: string;
   name: string;
   slug: string;
@@ -33,8 +37,9 @@ interface ClientPackageItem {
   basePrice: number;
   depositPrice?: number;
   description?: string;
+  shortDescription?: string;
   featured?: boolean;
-  media?: Array<{ url?: string; alt?: string }>;
+  media?: MediaLike[];
   seo?: {
     h1?: string;
     h2?: string;
@@ -50,52 +55,51 @@ function formatMXN(amount: number) {
   }).format(amount || 0);
 }
 
+function toJsonLd(data: unknown): string {
+  return JSON.stringify(data).replace(/</g, "\\u003c");
+}
+
+async function getCatalogo(): Promise<CatalogPackage[]> {
+  try {
+    await dbConnect();
+    const docs = await Package.find({ isActive: true })
+      .sort({ featured: -1, createdAt: -1 })
+      .lean();
+    return JSON.parse(JSON.stringify(docs)) as CatalogPackage[];
+  } catch (error) {
+    console.error("[Catálogo] No se pudieron cargar los paquetes:", error);
+    return [];
+  }
+}
+
 export default async function PaquetesCatalogoPage() {
-  await dbConnect();
-
-  const rawPackages = await Package.find({ isActive: true })
-    .sort({ featured: -1, createdAt: -1 })
-    .lean();
-
-  const paquetes: ClientPackageItem[] = JSON.parse(JSON.stringify(rawPackages));
+  const paquetes = await getCatalogo();
 
   const itemListJsonLd = {
     "@context": "https://schema.org",
     "@type": "ItemList",
-    name: "Catálogo de Paquetes de Revelación",
+    name: "Catálogo de Paquetes de Revelación de Género",
     url: `${SITE_URL}/paquetes`,
     numberOfItems: paquetes.length,
     itemListElement: paquetes.map((pkg, index) => ({
       "@type": "ListItem",
       position: index + 1,
+      name: pkg.seo?.h1 || pkg.name,
       url: `${SITE_URL}/paquetes/${pkg.slug}`,
-      item: {
-        "@type": "Product",
-        name: pkg.seo?.h1 || pkg.name,
-        description:
-          pkg.seo?.metaDescription ||
-          pkg.description ||
-          `Paquete ${pkg.name} para revelación de género y eventos.`,
-        image: pkg.media?.[0]?.url,
-        offers: {
-          "@type": "Offer",
-          price: pkg.basePrice || 0,
-          priceCurrency: "MXN",
-          availability: "https://schema.org/InStock",
-          url: `${SITE_URL}/paquetes/${pkg.slug}`,
-        },
-      },
     })),
   };
 
   return (
-    <main className="min-h-screen bg-[#020617] text-white py-14 px-4 sm:px-6 lg:px-8">
+    <main className="min-h-screen bg-[#020617] text-white py-14 px-4 sm:px-6 lg:px-8 relative overflow-hidden">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(itemListJsonLd) }}
+        dangerouslySetInnerHTML={{ __html: toJsonLd(itemListJsonLd) }}
       />
 
-      <div className="max-w-6xl mx-auto space-y-10">
+      <div className="pointer-events-none absolute -top-40 -left-40 w-[28rem] h-[28rem] rounded-full bg-rose-500/10 blur-[120px]" />
+      <div className="pointer-events-none absolute top-1/3 -right-40 w-[28rem] h-[28rem] rounded-full bg-cyan-500/10 blur-[120px]" />
+
+      <div className="relative max-w-6xl mx-auto space-y-10">
         <header className="max-w-3xl space-y-3">
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-400 border border-amber-500/30">
             <Sparkles className="w-3.5 h-3.5" />
@@ -111,7 +115,7 @@ export default async function PaquetesCatalogoPage() {
         </header>
 
         {paquetes.length === 0 ? (
-          <div className="bg-slate-900/50 border border-slate-800 rounded-2xl p-10 text-center space-y-3">
+          <div className="bg-[#0a0f1e]/80 backdrop-blur-xl border border-slate-800 rounded-2xl p-10 text-center space-y-3">
             <p className="text-lg font-semibold text-white">
               Próximamente nuevos paquetes disponibles
             </p>
@@ -122,25 +126,35 @@ export default async function PaquetesCatalogoPage() {
           </div>
         ) : (
           <section className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {paquetes.map((pkg) => {
-              const coverImage = pkg.media?.[0]?.url;
+            {paquetes.map((pkg, index) => {
+              const cover = getCoverMedia(pkg.media);
               const subtitle =
                 pkg.seo?.h2 ||
+                pkg.shortDescription ||
                 pkg.description ||
                 "Montaje profesional con entrega y logística coordinada.";
 
               return (
                 <article
                   key={pkg._id}
-                  className="group bg-slate-900/60 border border-slate-800 hover:border-amber-500/50 rounded-2xl overflow-hidden flex flex-col justify-between transition-all"
+                  className={`group relative flex flex-col justify-between overflow-hidden rounded-2xl border bg-[#0a0f1e]/80 backdrop-blur-xl transition-all duration-300 hover:-translate-y-1 ${
+                    pkg.featured
+                      ? "border-cyan-400/50 shadow-[0_0_40px_rgba(34,211,238,0.15)]"
+                      : "border-slate-800 hover:border-amber-500/50"
+                  }`}
                 >
                   <div>
                     <div className="aspect-[16/10] bg-slate-950 border-b border-slate-800/80 relative overflow-hidden flex items-center justify-center">
-                      {coverImage ? (
+                      {cover ? (
+                        // eslint-disable-next-line @next/next/no-img-element
                         <img
-                          src={coverImage}
-                          alt={pkg.media?.[0]?.alt || pkg.seo?.h1 || pkg.name}
-                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                          src={cover.src}
+                          alt={cover.alt || pkg.seo?.h1 || pkg.name}
+                          width={800}
+                          height={500}
+                          loading={index < 3 ? "eager" : "lazy"}
+                          decoding="async"
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                         />
                       ) : (
                         <div className="px-6 text-center space-y-1">
@@ -154,8 +168,14 @@ export default async function PaquetesCatalogoPage() {
                       )}
 
                       {pkg.featured && (
-                        <span className="absolute top-3 left-3 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-600 text-white shadow">
+                        <span className="absolute top-3 left-3 px-2.5 py-1 rounded-full text-xs font-bold bg-cyan-400 text-black shadow-[0_0_20px_rgba(34,211,238,0.5)]">
                           Más elegido
+                        </span>
+                      )}
+
+                      {cover?.isVideo && (
+                        <span className="absolute bottom-3 right-3 inline-flex items-center gap-1 px-2 py-1 rounded-full text-[11px] font-semibold bg-black/70 backdrop-blur-sm text-white border border-white/20">
+                          <PlayCircle className="w-3.5 h-3.5" /> Video
                         </span>
                       )}
                     </div>
@@ -194,7 +214,11 @@ export default async function PaquetesCatalogoPage() {
 
                     <Link
                       href={`/reservar/${pkg._id}`}
-                      className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-sm font-semibold transition-colors"
+                      className={`inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-semibold transition-colors ${
+                        pkg.featured
+                          ? "bg-cyan-400 hover:bg-cyan-300 text-black"
+                          : "bg-amber-600 hover:bg-amber-500 text-white"
+                      }`}
                     >
                       <CalendarCheck className="w-4 h-4" />
                       Reservar
