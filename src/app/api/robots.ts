@@ -1,15 +1,23 @@
 import type { MetadataRoute } from "next";
 
-const SITE_URL =
-  process.env.NEXT_PUBLIC_SITE_URL || "https://revelacion-app.vercel.app";
+const SITE_URL = (
+  process.env.NEXT_PUBLIC_SITE_URL || "https://revelacion-app.vercel.app"
+).replace(/\/$/, "");
 
 export default function robots(): MetadataRoute.Robots {
   return {
     rules: [
       {
         userAgent: "*",
-        allow: ["/", "/paquetes", "/legal"],
-        disallow: ["/admin", "/cuadrilla", "/api", "/reservar", "/secreto", "/success"],
+        allow: "/",
+        disallow: [
+          "/admin",
+          "/api/",
+          "/secreto/",
+          "/cuadrilla/",
+          "/reservar/",
+          "/success",
+        ],
       },
     ],
     sitemap: `${SITE_URL}/sitemap.xml`,
