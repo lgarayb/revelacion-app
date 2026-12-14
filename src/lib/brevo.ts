@@ -1,7 +1,14 @@
-import * as SibApiV3Sdk from '@sendinblue/client';
+import * as SibApiV3Sdk from "@sendinblue/client";
 
-const apiInstance = new SibApiV3Sdk.TransactionalEmailsApi();
-apiInstance.setApiKey(SibApiV3Sdk.TransactionalEmailsApiApiKeys.apiKey, process.env.BREVO_API_KEY as string);
+const SENDER = {
+  name: "Revelación MX",
+  email: process.env.BREVO_SENDER_EMAIL || "operaciones@revelaciondegenero.mx",
+};
+
+const REPLY_TO = {
+  name: "Soporte Revelación",
+  email: process.env.BREVO_REPLY_TO_EMAIL || "contacto@revelaciondegenero.mx",
+};
 
 interface EmailParams {
   toEmail: string;
@@ -10,21 +17,50 @@ interface EmailParams {
   htmlContent: string;
 }
 
-export async function sendEmail({ toEmail, toName, subject, htmlContent }: EmailParams) {
-  const sendSmtpEmail = new SibApiV3Sdk.SendSmtpEmail();
-  
-  sendSmtpEmail.subject = subject;
-  sendSmtpEmail.htmlContent = htmlContent;
-  sendSmtpEmail.sender = { name: "Revelación MX", email: "operaciones@revelaciondegenero.mx" };
-  sendSmtpEmail.to = [{ email: toEmail, name: toName }];
-  sendSmtpEmail.replyTo = { email: "contacto@revelaciondegenero.mx", name: "Soporte Revelación" };
+let apiInstance: SibApiV3Sdk.TransactionalEmailsApi | null = null;
 
+// Inicialización perezosa: el build no truena si falta la variable
+function getApi(): SibApiV3Sdk.TransactionalEmailsApi {
+  if (!apiInstance) {
+    const apiKey = process.env.BREVO_API_KEY;
+    if (!apiKey) {
+      throw new Error("BREVO_API_KEY no está configurada");
+    }
+    apiInstance = new SibApiV3Sdk.TransactionalEmailsApi();
+    apiInstance.setApiKey(
+      SibApiV3Sdk.TransactionalEmailsApiApiKeys.apiKey,
+      apiKey
+    );
+  }
+  return apiInstance;
+}
+
+export async function sendEmail({
+  toEmail,
+  toName,
+  subject,
+  htmlContent,
+}: EmailParams) {
   try {
-    const data = await apiInstance.sendTransacEmail(sendSmtpEmail);
-    console.log('Correo enviado con éxito. ID:', data.messageId);
-    return { success: true, messageId: data.messageId };
+    const api = getApi();
+    const sendSmtpEmail = new SibApiV3Sdk.SendSmtpEmail();
+
+    sendSmtpEmail.subject = subject;
+    sendSmtpEmail.htmlContent = htmlContent;
+    sendSmtpEmail.sender = SENDER;
+    sendSmtpEmail.to = [{ email: toEmail, name: toName }];
+    sendSmtpEmail.replyTo = REPLY_TO;
+
+    // El SDK devuelve { response, body }; el id viene en body
+    const { body } = await api.sendTransacEmail(sendSmtpEmail);
+    const messageId = body?.messageId;
+
+    console.log("Correo enviado con éxito. ID:", messageId);
+    return { success: true, messageId };
   } catch (error) {
-    console.error('Error enviando correo por Brevo:', error);
+    const detail =
+      (error as { response?: { body?: unknown } })?.response?.body ?? error;
+    console.error("Error enviando correo por Brevo:", detail);
     return { success: false, error };
   }
 }
