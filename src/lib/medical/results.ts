@@ -29,3 +29,15 @@ export function isMedicalResult(value: unknown): value is MedicalResult {
 
 /** Formato de los tokens generados (32 bytes en base64url = 43 caracteres) */
 export const TOKEN_REGEX = /^[A-Za-z0-9_-]{43}$/;
+
+/** Colores a cargar por resultado (lo que ve la cuadrilla) */
+export const MEDICAL_RESULT_COLORS: Record<
+  MedicalResult,
+  { colors: ("AZUL" | "ROSA")[]; headline: string }
+> = {
+  nino: { colors: ["AZUL"], headline: "AZUL" },
+  nina: { colors: ["ROSA"], headline: "ROSA" },
+  gemelos_ninos: { colors: ["AZUL", "AZUL"], headline: "AZUL + AZUL" },
+  gemelas_ninas: { colors: ["ROSA", "ROSA"], headline: "ROSA + ROSA" },
+  gemelos_mixtos: { colors: ["AZUL", "ROSA"], headline: "AZUL + ROSA" },
+};
