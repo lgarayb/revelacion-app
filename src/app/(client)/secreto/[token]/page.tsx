@@ -1,108 +1,142 @@
-"use client";
+import type { Metadata } from "next";
+import { CalendarDays, Clock, Lock, ShieldAlert, ShieldCheck } from "lucide-react";
+import dbConnect from "@/lib/mongodb";
+import Secret from "@/models/Secret";
+import Booking from "@/models/Booking";
+import { hashToken } from "@/lib/medical/crypto";
+import { TOKEN_REGEX } from "@/lib/medical/results";
+import { formatBookingDate } from "@/lib/booking-dates";
+import ResultForm from "@/components/medical/ResultForm";
 
-import { useState } from 'react';
-import { UploadCloud, CheckCircle, Baby } from 'lucide-react';
-import toast, { Toaster } from 'react-hot-toast';
+export const dynamic = "force-dynamic";
 
-export default function SecretoDoctorPage({ params }: { params: { token: string } }) {
-  const [selectedGender, setSelectedGender] = useState<'niño' | 'niña' | null>(null);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isSuccess, setIsSuccess] = useState(false);
+export const metadata: Metadata = {
+  title: "Registro confidencial | Revelación",
+  robots: { index: false, follow: false, nocache: true },
+  // Evita que el token viaje en el encabezado Referer a otros sitios
+  referrer: "no-referrer",
+};
 
-  const handleSubmit = async () => {
-    if (!selectedGender) {
-      toast.error("Por favor selecciona el sexo del bebé");
-      return;
-    }
+interface SecretoPageProps {
+  params: Promise<{ token: string }>;
+}
 
-    setIsSubmitting(true);
-    try {
-      const res = await fetch('/api/secreto/resolve', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          token: params.token,
-          gender: selectedGender,
-          // Aquí integrarías la URL de Cloudinary si el doctor sube la foto del ultrasonido
-        }),
-      });
+function Shell({ children }: { children: React.ReactNode }) {
+  return (
+    <main className="min-h-screen bg-[#020617] text-white pt-24 pb-20 px-4 relative overflow-hidden">
+      <div className="pointer-events-none absolute -top-40 left-1/2 -translate-x-1/2 w-[36rem] h-[36rem] rounded-full bg-cyan-500/10 blur-[140px]" />
+      <div className="relative max-w-xl mx-auto">{children}</div>
+    </main>
+  );
+}
 
-      if (res.ok) {
-        setIsSuccess(true);
-      } else {
-        toast.error("Hubo un error al guardar la información. Intenta de nuevo.");
-      }
-    } catch (error) {
-      toast.error("Error de conexión.");
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  if (isSuccess) {
-    return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
-        <div className="bg-white p-8 rounded-2xl shadow-xl max-w-md w-full text-center">
-          <CheckCircle size={64} className="text-emerald-500 mx-auto mb-4" />
-          <h2 className="text-2xl font-bold text-slate-900 mb-2">¡Información Guardada!</h2>
-          <p className="text-slate-600">
-            El secreto está a salvo con nosotros. Ya puedes cerrar esta ventana. Los papás tendrán una sorpresa inolvidable.
-          </p>
+function StateCard({
+  icon,
+  title,
+  detail,
+}: {
+  icon: React.ReactNode;
+  title: string;
+  detail: string;
+}) {
+  return (
+    <Shell>
+      <div className="bg-[#0a0f1e]/80 backdrop-blur-xl border border-slate-800 rounded-[2rem] p-10 text-center space-y-4">
+        <div className="w-16 h-16 mx-auto rounded-full border border-slate-700 bg-black/30 flex items-center justify-center">
+          {icon}
         </div>
+        <h1 className="text-2xl font-black">{title}</h1>
+        <p className="text-slate-400">{detail}</p>
       </div>
+    </Shell>
+  );
+}
+
+export default async function SecretoPage({ params }: SecretoPageProps) {
+  const { token } = await params;
+
+  const invalid = (
+    <StateCard
+      icon={<ShieldAlert className="w-8 h-8 text-rose-400" />}
+      title="Enlace no válido"
+      detail="Revisa que el enlace esté completo o pide uno nuevo a la familia o a Revelación."
+    />
+  );
+
+  if (!TOKEN_REGEX.test(token)) return invalid;
+
+  await dbConnect();
+  const secret = await Secret.findOne(
+    { tokenHash: hashToken(token) },
+    { status: 1, expiresAt: 1, bookingId: 1 }
+  ).lean();
+
+  if (!secret || secret.status === "reemplazado") return invalid;
+
+  // Ya registrado: no se muestra nada más (ni a la familia ni a nadie)
+  if (secret.status !== "pendiente") {
+    return (
+      <StateCard
+        icon={<ShieldCheck className="w-8 h-8 text-emerald-400" />}
+        title="Resultado ya registrado"
+        detail="Este enlace ya se utilizó y el resultado está resguardado. Por seguridad no se puede ver ni modificar desde aquí."
+      />
     );
   }
 
+  if (new Date(secret.expiresAt).getTime() < Date.now()) {
+    return (
+      <StateCard
+        icon={<Clock className="w-8 h-8 text-amber-400" />}
+        title="Este enlace venció"
+        detail="El plazo para registrar el resultado terminó. Contacta a Revelación para generar uno nuevo."
+      />
+    );
+  }
+
+  const booking = await Booking.findById(secret.bookingId, {
+    clientInfo: 1,
+    eventDate: 1,
+    eventTime: 1,
+  }).lean();
+
+  if (!booking) return invalid;
+
+  const familyName =
+    typeof booking.clientInfo?.name === "string" ? booking.clientInfo.name : "—";
+  const { dateLabel, timeLabel } = formatBookingDate(
+    booking.eventDate,
+    booking.eventTime
+  );
+
   return (
-    <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
-      <Toaster position="top-center" />
-      <div className="bg-white p-6 md:p-8 rounded-2xl shadow-xl max-w-md w-full border-t-4 border-amber-500">
-        <div className="text-center mb-8">
-          <Baby size={48} className="text-slate-300 mx-auto mb-4" />
-          <h1 className="text-2xl font-extrabold text-slate-900">Portal Confidencial</h1>
-          <p className="text-slate-500 text-sm mt-2">
-            Ingresa el resultado para el evento. Esta información está encriptada y los padres NO tendrán acceso a ella.
+    <Shell>
+      <div className="text-center mb-8 space-y-3">
+        <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest bg-cyan-500/10 text-cyan-300 border border-cyan-500/30">
+          <Lock size={12} /> Registro confidencial
+        </div>
+        <h1 className="text-3xl font-black tracking-tight">
+          Resultado para la revelación
+        </h1>
+        <p className="text-slate-400 text-sm">
+          Esta página es para el médico o laboratorio. La familia no debe estar presente al llenarla.
+        </p>
+      </div>
+
+      <div className="bg-[#0a0f1e]/80 backdrop-blur-xl border border-slate-800 rounded-[2rem] p-6 sm:p-8 space-y-8">
+        <div className="rounded-2xl bg-black/30 border border-slate-800 p-5 space-y-2 text-sm">
+          <p className="text-slate-400">
+            Familia: <span className="text-white font-semibold">{familyName}</span>
+          </p>
+          <p className="flex items-center gap-2 text-slate-400 capitalize">
+            <CalendarDays className="w-4 h-4 text-cyan-400" />
+            Evento: {dateLabel}
+            {timeLabel ? ` · ${timeLabel} hrs` : ""}
           </p>
         </div>
 
-        <div className="space-y-6">
-          <div>
-            <h3 className="text-sm font-semibold text-slate-700 mb-3 text-center">¿Cuál es el sexo del bebé?</h3>
-            <div className="grid grid-cols-2 gap-4">
-              <button
-                onClick={() => setSelectedGender('niña')}
-                className={`p-4 rounded-xl border-2 font-bold transition-all ${
-                  selectedGender === 'niña' 
-                    ? 'border-pink-500 bg-pink-50 text-pink-700 shadow-md scale-105' 
-                    : 'border-slate-200 text-slate-500 hover:border-pink-200'
-                }`}
-              >
-                Es Niña 💖
-              </button>
-              <button
-                onClick={() => setSelectedGender('niño')}
-                className={`p-4 rounded-xl border-2 font-bold transition-all ${
-                  selectedGender === 'niño' 
-                    ? 'border-blue-500 bg-blue-50 text-blue-700 shadow-md scale-105' 
-                    : 'border-slate-200 text-slate-500 hover:border-blue-200'
-                }`}
-              >
-                Es Niño 💙
-              </button>
-            </div>
-          </div>
-
-          <div className="pt-4 border-t border-slate-100">
-            <button
-              onClick={handleSubmit}
-              disabled={isSubmitting || !selectedGender}
-              className="w-full py-4 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-xl transition-colors disabled:opacity-50 flex justify-center items-center gap-2"
-            >
-              {isSubmitting ? 'Guardando Secreto...' : 'Confirmar y Guardar'}
-            </button>
-          </div>
-        </div>
+        <ResultForm token={token} />
       </div>
-    </div>
+    </Shell>
   );
 }

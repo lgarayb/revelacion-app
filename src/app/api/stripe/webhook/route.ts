@@ -9,6 +9,7 @@ import { sendEmail } from "@/lib/brevo";
 import { createCalendarEvent } from "@/lib/gcal";
 import { bookingConfirmedEmail } from "@/lib/emails/booking-confirmed";
 import { formatBookingDate, getEventStart } from "@/lib/booking-dates";
+import { createMedicalLink } from "@/lib/medical/links";
 
 const DEFAULT_EVENT_HOURS = 2;
 
@@ -64,7 +65,19 @@ async function handlePaymentSucceeded(paymentIntent: Stripe.PaymentIntent) {
     booking.eventTime
   );
 
-  // 1) Correo de confirmación (si falla, no bloquea el webhook)
+  // 1) Enlace médico confidencial (si falla, se puede generar después)
+  const { start: eventStart } = getEventStart(booking.eventDate, booking.eventTime);
+  let medicalLinkUrl: string | null = null;
+  try {
+    medicalLinkUrl = await createMedicalLink(booking._id, eventStart);
+  } catch (error) {
+    console.error(
+      "Webhook: no se pudo crear el enlace médico:",
+      error instanceof Error ? error.message : error
+    );
+  }
+
+  // 2) Correo de confirmación con el enlace (si falla, no bloquea el webhook)
   if (clientEmail) {
     try {
       const email = bookingConfirmedEmail({
@@ -75,6 +88,7 @@ async function handlePaymentSucceeded(paymentIntent: Stripe.PaymentIntent) {
         amountPaid,
         balance,
         bookingId: String(booking._id),
+        medicalLinkUrl,
       });
       await sendEmail({
         toEmail: clientEmail,
@@ -87,13 +101,14 @@ async function handlePaymentSucceeded(paymentIntent: Stripe.PaymentIntent) {
     }
   }
 
-  // 2) Evento en Google Calendar (si falla, no bloquea el webhook)
+  // 3) Evento en Google Calendar (si falla, no bloquea el webhook)
   try {
     const pkg = mongoose.isValidObjectId(booking.packageId)
       ? await Package.findById(booking.packageId, { durationHours: 1 }).lean()
       : null;
     const hours = Number(pkg?.durationHours) > 0 ? Number(pkg?.durationHours) : DEFAULT_EVENT_HOURS;
-    const { start, hasTime } = getEventStart(booking.eventDate, booking.eventTime);
+    const { hasTime } = getEventStart(booking.eventDate, booking.eventTime);
+    const start = eventStart;
     const end = new Date(start.getTime() + hours * 60 * 60 * 1000);
 
     await createCalendarEvent({

@@ -11,6 +11,7 @@ interface BookingConfirmedEmailData {
   amountPaid: number;
   balance: number;
   bookingId: string;
+  medicalLinkUrl?: string | null;
 }
 
 function escapeHtml(value: string): string {
@@ -40,6 +41,32 @@ export function bookingConfirmedEmail(data: BookingConfirmedEmailData): {
     `${data.dateLabel}${data.timeLabel ? ` · ${data.timeLabel} hrs` : " · hora por confirmar"}`
   );
   const folio = escapeHtml(data.bookingId.slice(-8).toUpperCase());
+
+  const medicalBlock = data.medicalLinkUrl
+    ? `
+            <tr>
+              <td style="padding:8px 32px 32px;">
+                <div style="background:#020617;border:1px solid #155e75;border-radius:16px;padding:20px;">
+                  <p style="margin:0;color:#22d3ee;font-size:12px;font-weight:700;letter-spacing:2px;text-transform:uppercase;">Siguiente paso · Enlace confidencial</p>
+                  <p style="margin:10px 0 16px;color:#cbd5e1;font-size:14px;line-height:1.6;">
+                    Reenvía este enlace <strong>a tu médico o laboratorio</strong> para que registre el resultado. El enlace no muestra el resultado: solo permite registrarlo una vez, y lo verá únicamente nuestro equipo el día del evento.
+                  </p>
+                  <a href="${escapeHtml(data.medicalLinkUrl)}" style="display:inline-block;background:#22d3ee;color:#020617;font-weight:800;font-size:14px;text-decoration:none;padding:12px 20px;border-radius:12px;">Enlace para el médico</a>
+                  <p style="margin:14px 0 0;color:#64748b;font-size:12px;line-height:1.5;">
+                    Si el botón no funciona, copia este enlace: <span style="color:#94a3b8;word-break:break-all;">${escapeHtml(data.medicalLinkUrl)}</span><br/>
+                    El enlace vence al inicio de tu evento.
+                  </p>
+                </div>
+              </td>
+            </tr>`
+    : `
+            <tr>
+              <td style="padding:8px 32px 32px;">
+                <p style="margin:0;color:#94a3b8;font-size:13px;line-height:1.6;">
+                  Próximo paso: te enviaremos por WhatsApp el enlace confidencial para que tu médico o laboratorio registre el resultado.
+                </p>
+              </td>
+            </tr>`;
 
   const row = (label: string, value: string, color = "#f8fafc") => `
     <tr>
@@ -74,13 +101,7 @@ export function bookingConfirmedEmail(data: BookingConfirmedEmailData): {
                 </table>
               </td>
             </tr>
-            <tr>
-              <td style="padding:8px 32px 32px;">
-                <p style="margin:0;color:#94a3b8;font-size:13px;line-height:1.6;">
-                  Próximo paso: te enviaremos el enlace confidencial para que tu médico o laboratorio registre el resultado. Nadie de tu familia lo verá antes del gran momento.
-                </p>
-              </td>
-            </tr>
+            ${medicalBlock}
           </table>
           <p style="margin:20px 0 0;color:#475569;font-size:12px;">Revelación · CDMX y Estado de México</p>
         </td>
