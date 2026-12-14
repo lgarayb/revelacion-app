@@ -5,7 +5,7 @@ import { useForm } from "react-hook-form";
 import toast, { Toaster } from "react-hot-toast";
 import { 
   CloudUpload, Image as ImageIcon, Search, Tag, DollarSign, 
-  Star, SyncAlt, CheckCircle, Video, X, LayoutGrid 
+  Star, RefreshCw, CheckCircle, Video, X, LayoutGrid 
 } from "lucide-react"; 
 
 const CLOUD_NAME = "dc4wcpvlw"; 
@@ -410,7 +410,7 @@ export default function NuevoPaquetePage() {
                 <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider">URL Amigable (Slug)</label>
                 {slugEditadoManual && (
                   <button type="button" onClick={restaurarAutocompletado} className="text-[10px] text-cyan-400 font-bold flex items-center gap-1 hover:text-cyan-300">
-                    <SyncAlt size={12} /> Restaurar auto
+                    <RefreshCw size={12} /> Restaurar auto
                   </button>
                 )}
               </div>

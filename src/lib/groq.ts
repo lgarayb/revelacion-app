@@ -1,7 +1,7 @@
 import Groq from "groq-sdk";
 
 const groq = new Groq({
-  apiKey: process.env.GROQ_API_KEY,
+  apiKey: process.env.GROQ_API_KEY || "build-placeholder",
 });
 
 export const SYSTEM_PROMPT = `Eres el agente de ventas estrella de una agencia premium de revelación de género en CDMX. 
