@@ -10,6 +10,8 @@
   },
   "dependencies": {
     "@sendinblue/client": "^3.3.1",
+    "@stripe/react-stripe-js": "^8.0.0",
+    "@stripe/stripe-js": "^10.5.0",
     "cloudinary": "^2.11.0",
     "framer-motion": "^15.0.2",
     "googleapis": "^178.0.0",

@@ -1,101 +1,216 @@
-"use client";
+import type { Metadata } from "next";
+import Link from "next/link";
+import mongoose from "mongoose";
+import {
+  ArrowLeft,
+  CalendarDays,
+  CreditCard,
+  Lock,
+  ShieldCheck,
+  Store,
+} from "lucide-react";
+import dbConnect from "@/lib/mongodb";
+import Booking from "@/models/Booking";
+import { PAID_PAYMENT_STATUSES } from "@/lib/payments/stripe";
+import { formatBookingDate } from "@/lib/booking-dates";
+import StripeCheckout from "@/components/checkout/StripeCheckout";
 
-import { useState } from 'react';
-import { CreditCard, Wallet, Lock } from 'lucide-react';
-import toast, { Toaster } from 'react-hot-toast';
+export const dynamic = "force-dynamic";
 
-export default function CheckoutPage({ params }: { params: { packageId: string } }) {
-  const [loadingStripe, setLoadingStripe] = useState(false);
-  const [loadingMP, setLoadingMP] = useState(false);
-  
-  // En producción, este email lo obtienes del formulario del paso 1 (Zustand o Contexto)
-  const mockClientEmail = "cliente@ejemplo.com"; 
+export const metadata: Metadata = {
+  title: "Pago del anticipo | Revelación",
+  robots: { index: false, follow: false },
+};
 
-  const handleMercadoPago = async () => {
-    setLoadingMP(true);
-    try {
-      const res = await fetch('/api/mercadopago/create-preference', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ packageId: params.packageId, clientEmail: mockClientEmail }),
-      });
-      const data = await res.json();
-      
-      if (data.init_point) {
-        window.location.href = data.init_point; // Redirige al checkout de Mercado Pago
-      } else {
-        toast.error("Error al conectar con Mercado Pago");
-      }
-    } catch (error) {
-      toast.error("Error de conexión");
-    } finally {
-      setLoadingMP(false);
-    }
-  };
+interface PagoPageProps {
+  params: Promise<{ packageId: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}
 
-  const handleStripe = async () => {
-    setLoadingStripe(true);
-    // Aquí implementas Stripe Elements. Primero llamas a /api/stripe/create-intent 
-    // y luego renderizas el elemento de tarjeta para cobrar.
-    toast.success("Abriendo pasarela de Tarjeta/MSI...");
-    setTimeout(() => setLoadingStripe(false), 2000);
-  };
+function formatMXN(amount: number) {
+  return new Intl.NumberFormat("es-MX", {
+    style: "currency",
+    currency: "MXN",
+    maximumFractionDigits: 0,
+  }).format(amount || 0);
+}
+
+function Shell({ children }: { children: React.ReactNode }) {
+  return (
+    <main className="min-h-screen bg-[#020617] text-white pt-28 pb-20 px-4 relative overflow-hidden">
+      <div className="pointer-events-none absolute -top-40 -left-40 w-[28rem] h-[28rem] rounded-full bg-cyan-500/10 blur-[120px]" />
+      <div className="pointer-events-none absolute top-1/3 -right-40 w-[28rem] h-[28rem] rounded-full bg-rose-500/10 blur-[120px]" />
+      <div className="relative max-w-5xl mx-auto">{children}</div>
+    </main>
+  );
+}
+
+function Notice({
+  title,
+  detail,
+  href,
+  cta,
+}: {
+  title: string;
+  detail: string;
+  href: string;
+  cta: string;
+}) {
+  return (
+    <Shell>
+      <div className="max-w-lg mx-auto bg-[#0a0f1e]/80 backdrop-blur-xl border border-slate-800 rounded-[2rem] p-10 text-center space-y-4">
+        <h1 className="text-2xl font-black">{title}</h1>
+        <p className="text-slate-400">{detail}</p>
+        <Link
+          href={href}
+          className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-black font-bold transition-colors"
+        >
+          {cta}
+        </Link>
+      </div>
+    </Shell>
+  );
+}
+
+export default async function PagoPage({ params, searchParams }: PagoPageProps) {
+  const { packageId } = await params;
+  const query = await searchParams;
+  const bookingId = typeof query.booking === "string" ? query.booking : "";
+
+  if (!mongoose.isValidObjectId(bookingId)) {
+    return (
+      <Notice
+        title="Primero completa tus datos"
+        detail="Para pagar el anticipo necesitamos los datos de tu evento."
+        href={`/reservar/${packageId}`}
+        cta="Ir al formulario de reserva"
+      />
+    );
+  }
+
+  await dbConnect();
+  const booking = await Booking.findById(bookingId).lean();
+
+  if (!booking || String(booking.packageId) !== packageId) {
+    return (
+      <Notice
+        title="No encontramos tu reserva"
+        detail="Es posible que el enlace esté incompleto. Vuelve a llenar tus datos para continuar."
+        href={`/reservar/${packageId}`}
+        cta="Volver a reservar"
+      />
+    );
+  }
+
+  if (PAID_PAYMENT_STATUSES.includes(String(booking.paymentStatus))) {
+    return (
+      <Notice
+        title="Esta reserva ya está pagada ✨"
+        detail="Tu fecha está asegurada. Revisa tu correo para ver la confirmación."
+        href={`/success?booking=${bookingId}`}
+        cta="Ver confirmación"
+      />
+    );
+  }
+
+  const publishableKey = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || "";
+  const total = Number(booking.totalAmount) || 0;
+  const deposit = Number(booking.advanceAmount) || 0;
+  const balance = Math.max(total - deposit, 0);
+  const { dateLabel, timeLabel } = formatBookingDate(
+    booking.eventDate,
+    booking.eventTime
+  );
+  const msiEnabled = process.env.STRIPE_ENABLE_MSI === "true";
 
   return (
-    <div className="min-h-screen bg-slate-50 pt-28 pb-20 px-4 flex justify-center">
-      <Toaster />
-      <div className="w-full max-w-lg">
-        
-        <div className="text-center mb-8">
-          <h1 className="text-2xl font-bold text-slate-900 mb-2">Asegura tu Fecha</h1>
-          <p className="text-slate-500">Anticipo del 50% requerido para bloquear disponibilidad.</p>
-        </div>
+    <Shell>
+      <Link
+        href={`/paquetes`}
+        className="inline-flex items-center gap-2 text-sm text-slate-400 hover:text-white mb-8"
+      >
+        <ArrowLeft className="w-4 h-4" /> Ver otros paquetes
+      </Link>
 
-        <div className="bg-white rounded-2xl shadow-xl border border-slate-100 p-6 md:p-8 space-y-6">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-6 mb-6">
-            <div>
-              <p className="text-sm font-semibold text-slate-500 uppercase">Total a Pagar Hoy</p>
-              <h2 className="text-4xl font-black text-slate-900">$1,250<span className="text-lg text-slate-500 font-medium">.00 MXN</span></h2>
-            </div>
+      <div className="grid grid-cols-1 lg:grid-cols-[1fr_380px] gap-8 items-start">
+        {/* Formulario de pago */}
+        <section className="bg-[#0a0f1e]/80 backdrop-blur-xl border border-slate-800 rounded-[2rem] p-6 sm:p-8 order-2 lg:order-1">
+          <p className="text-xs font-bold uppercase tracking-[0.25em] text-cyan-400">
+            Paso final
+          </p>
+          <h1 className="text-2xl sm:text-3xl font-black tracking-tight mt-2">
+            Asegura tu fecha
+          </h1>
+          <p className="text-slate-400 mt-2 mb-8">
+            Paga el anticipo para bloquear tu fecha. El resto se liquida el día del evento.
+          </p>
+
+          {publishableKey ? (
+            <StripeCheckout
+              bookingId={bookingId}
+              publishableKey={publishableKey}
+              amountLabel={formatMXN(deposit)}
+            />
+          ) : (
+            <p className="p-5 rounded-2xl border border-rose-500/40 bg-rose-500/10 text-rose-200 text-sm">
+              El pago en línea no está disponible en este momento. Escríbenos por WhatsApp para apartar tu fecha.
+            </p>
+          )}
+
+          <div className="flex items-center justify-center gap-2 text-slate-500 text-xs mt-8">
+            <Lock className="w-3.5 h-3.5" /> Pago procesado por Stripe. No guardamos los datos de tu tarjeta.
+          </div>
+        </section>
+
+        {/* Resumen (sticky en escritorio) */}
+        <aside className="lg:sticky lg:top-28 space-y-4 order-1 lg:order-2">
+          <div className="bg-[#0a0f1e]/80 backdrop-blur-xl border border-amber-500/30 rounded-[2rem] p-6 shadow-[0_0_40px_rgba(217,119,6,0.08)]">
+            <p className="text-xs font-bold uppercase tracking-[0.2em] text-amber-400">
+              Tu reserva
+            </p>
+            <h2 className="text-xl font-black mt-2">
+              {booking.packageName || "Montaje de revelación"}
+            </h2>
+            <p className="flex items-start gap-2 text-sm text-slate-300 mt-3 capitalize">
+              <CalendarDays className="w-4 h-4 text-cyan-400 shrink-0 mt-0.5" />
+              {dateLabel}
+              {timeLabel ? ` · ${timeLabel} hrs` : " · hora por confirmar"}
+            </p>
+
+            <dl className="mt-6 pt-6 border-t border-slate-800 space-y-3 text-sm">
+              <div className="flex justify-between">
+                <dt className="text-slate-400">Total del montaje</dt>
+                <dd className="font-semibold">{formatMXN(total)}</dd>
+              </div>
+              <div className="flex justify-between">
+                <dt className="text-slate-400">Saldo el día del evento</dt>
+                <dd className="font-semibold text-amber-300">{formatMXN(balance)}</dd>
+              </div>
+              <div className="flex justify-between items-end pt-3 border-t border-slate-800">
+                <dt className="text-slate-300 font-bold">Pagas hoy</dt>
+                <dd className="text-3xl font-black text-emerald-400">
+                  {formatMXN(deposit)}
+                </dd>
+              </div>
+            </dl>
           </div>
 
-          <h3 className="font-semibold text-slate-700 mb-4">Elige tu método de pago</h3>
-
-          {/* Opción 1: Stripe (Tarjetas / MSI) */}
-          <button 
-            onClick={handleStripe}
-            disabled={loadingMP || loadingStripe}
-            className="w-full relative flex items-center p-4 border-2 border-slate-200 rounded-xl hover:border-indigo-500 hover:bg-indigo-50 transition-all text-left group disabled:opacity-50"
-          >
-            <div className="w-12 h-12 bg-indigo-100 rounded-full flex items-center justify-center text-indigo-600 mr-4 group-hover:scale-110 transition-transform">
-              <CreditCard size={24} />
-            </div>
-            <div>
-              <p className="font-bold text-slate-900">Tarjeta de Crédito / Débito</p>
-              <p className="text-sm text-slate-500">Aceptamos Meses Sin Intereses</p>
-            </div>
-          </button>
-
-          {/* Opción 2: Mercado Pago (SPEI / Oxxo / Saldo) */}
-          <button 
-            onClick={handleMercadoPago}
-            disabled={loadingMP || loadingStripe}
-            className="w-full relative flex items-center p-4 border-2 border-slate-200 rounded-xl hover:border-blue-500 hover:bg-blue-50 transition-all text-left group disabled:opacity-50"
-          >
-            <div className="w-12 h-12 bg-blue-100 rounded-full flex items-center justify-center text-blue-500 mr-4 group-hover:scale-110 transition-transform">
-              <Wallet size={24} />
-            </div>
-            <div>
-              <p className="font-bold text-slate-900">Mercado Pago</p>
-              <p className="text-sm text-slate-500">Saldo, Transferencia o Efectivo Oxxo</p>
-            </div>
-          </button>
-
-          <div className="flex items-center justify-center gap-2 text-slate-400 text-xs mt-6">
-            <Lock size={14} /> Pagos seguros y encriptados de extremo a extremo.
-          </div>
-        </div>
+          <ul className="bg-[#0a0f1e]/60 border border-slate-800 rounded-2xl p-5 space-y-3 text-sm text-slate-300">
+            <li className="flex items-center gap-3">
+              <CreditCard className="w-4 h-4 text-cyan-400 shrink-0" />
+              Tarjeta de crédito o débito{msiEnabled ? " · meses sin intereses" : ""}
+            </li>
+            <li className="flex items-center gap-3">
+              <Store className="w-4 h-4 text-rose-400 shrink-0" />
+              Efectivo en OXXO (si está disponible para tu monto)
+            </li>
+            <li className="flex items-center gap-3">
+              <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
+              Confirmación inmediata por correo
+            </li>
+          </ul>
+        </aside>
       </div>
-    </div>
+    </Shell>
   );
 }
