@@ -1,167 +1,158 @@
-PROYECTO: revelacion-app
-FECHA: 2026-11-25T05:46:51.967Z
-
-=== PACKAGE.JSON (SCRIPTS & DEPS) ===
-Scripts: {
-  "dev": "next dev",
-  "build": "next build",
-  "start": "next start",
-  "lint": "eslint"
-}
-Dependencies: {
-  "@sendinblue/client": "^3.3.1",
-  "cloudinary": "^2.11.0",
-  "googleapis": "^178.0.0",
-  "groq-sdk": "^1.6.0",
-  "lucide-react": "^1.79.0",
-  "mercadopago": "^3.6.2",
-  "mongoose": "^8.24.11",
-  "next": "16.4.6",
-  "next-auth": "^4.24.15",
-  "react": "19.3.0",
-  "react-dom": "19.3.0",
-  "react-hook-form": "^7.92.0",
-  "react-hot-toast": "^2.6.1",
-  "stripe": "^23.2.0"
-}
-DevDependencies: {
-  "@tailwindcss/turbopack": "4.3.3",
-  "@types/mongoose": "^5.11.96",
-  "@types/node": "^20",
-  "@types/react": "^19",
-  "@types/react-dom": "^19",
-  "eslint": "^9",
-  "eslint-config-next": "16.4.6",
-  "tailwindcss": "4.3.3",
-  "typescript": "^5"
-}
-
-=== ÁRBOL DE CARPETAS Y ARCHIVOS ===
 ├── public/
-│   ├── file.svg (391 B)
-│   ├── globe.svg (1035 B)
-│   ├── next.svg (1375 B)
-│   ├── vercel.svg (128 B)
-│   └── window.svg (385 B)
+│   ├── file.svg
+│   ├── globe.svg
+│   ├── next.svg
+│   ├── vercel.svg
+│   └── window.svg
 ├── src/
 │   ├── app/
 │   │   ├── (admin)/
 │   │   │   ├── admin/
 │   │   │   │   ├── agente-ia/
-│   │   │   │   │   └── page.tsx (116 B)
+│   │   │   │   │   └── page.tsx
 │   │   │   │   ├── calendario/
-│   │   │   │   │   └── page.tsx (116 B)
+│   │   │   │   │   └── page.tsx
 │   │   │   │   ├── inventario/
-│   │   │   │   │   └── page.tsx (116 B)
+│   │   │   │   │   ├── actions.ts
+│   │   │   │   │   └── page.tsx
 │   │   │   │   ├── live/
-│   │   │   │   │   └── page.tsx (116 B)
+│   │   │   │   │   ├── actions.ts
+│   │   │   │   │   └── page.tsx
 │   │   │   │   ├── paquetes/
 │   │   │   │   │   ├── nuevo/
-│   │   │   │   │   │   └── page.tsx (6044 B)
-│   │   │   │   │   └── page.tsx (116 B)
-│   │   │   │   └── page.tsx (4359 B)
-│   │   │   └── layout.tsx (3416 B)
+│   │   │   │   │   │   └── page.tsx
+│   │   │   │   │   └── page.tsx
+│   │   │   │   ├── actions.ts
+│   │   │   │   └── page.tsx
+│   │   │   └── layout.tsx
 │   │   ├── (client)/
 │   │   │   ├── legal/
-│   │   │   │   └── page.tsx (116 B)
+│   │   │   │   └── page.tsx
 │   │   │   ├── paquetes/
 │   │   │   │   ├── [slug]/
-│   │   │   │   │   └── page.tsx (116 B)
-│   │   │   │   └── page.tsx (3327 B)
+│   │   │   │   │   └── page.tsx
+│   │   │   │   └── page.tsx
 │   │   │   ├── reservar/
 │   │   │   │   └── [packageId]/
-│   │   │   │       ├── addons/
-│   │   │   │       │   └── page.tsx (116 B)
-│   │   │   │       ├── firma/
-│   │   │   │       │   └── page.tsx (116 B)
 │   │   │   │       ├── pago/
-│   │   │   │       │   └── page.tsx (4484 B)
-│   │   │   │       └── page.tsx (5486 B)
+│   │   │   │       │   └── page.tsx
+│   │   │   │       └── page.tsx
 │   │   │   ├── secreto/
 │   │   │   │   └── [token]/
-│   │   │   │       └── page.tsx (4338 B)
+│   │   │   │       └── page.tsx
 │   │   │   ├── success/
-│   │   │   │   └── page.tsx (2266 B)
-│   │   │   ├── layout.tsx (2209 B)
-│   │   │   └── page.tsx (4210 B)
+│   │   │   │   └── page.tsx
+│   │   │   ├── layout.tsx
+│   │   │   └── page.tsx
 │   │   ├── (cuadrilla)/
 │   │   │   └── cuadrilla/
 │   │   │       └── [eventoId]/
-│   │   │           └── page.tsx (4426 B)
+│   │   │           ├── actions.ts
+│   │   │           └── page.tsx
 │   │   ├── api/
 │   │   │   ├── auth/
 │   │   │   │   └── [...nextauth]/
-│   │   │   │       └── route.ts (1056 B)
+│   │   │   │       └── route.ts
 │   │   │   ├── bookings/
-│   │   │   │   └── route.ts (1308 B)
+│   │   │   │   └── route.ts
 │   │   │   ├── cloudinary/
 │   │   │   │   └── sign/
-│   │   │   │       └── route.ts (743 B)
+│   │   │   │       └── route.ts
 │   │   │   ├── email/
-│   │   │   │   └── route.ts (116 B)
+│   │   │   │   └── route.ts
 │   │   │   ├── groq/
 │   │   │   │   └── chat/
-│   │   │   │       └── route.ts (117 B)
+│   │   │   │       └── route.ts
 │   │   │   ├── mercadopago/
 │   │   │   │   ├── create-preference/
-│   │   │   │   │   └── route.ts (1880 B)
+│   │   │   │   │   └── route.ts
 │   │   │   │   └── webhook/
-│   │   │   │       └── route.ts (1837 B)
+│   │   │   │       └── route.ts
 │   │   │   ├── paquetes/
-│   │   │   │   └── route.ts (1311 B)
+│   │   │   │   └── route.ts
 │   │   │   ├── secreto/
 │   │   │   │   └── resolve/
-│   │   │   │       └── route.ts (117 B)
+│   │   │   │       └── route.ts
 │   │   │   ├── stripe/
 │   │   │   │   ├── create-intent/
-│   │   │   │   │   └── route.ts (1238 B)
+│   │   │   │   │   └── route.ts
 │   │   │   │   └── webhook/
-│   │   │   │       └── route.ts (1788 B)
+│   │   │   │       └── route.ts
 │   │   │   └── whatsapp/
 │   │   │       └── webhook/
-│   │   │           └── route.ts (2198 B)
-│   │   ├── favicon.ico (15086 B)
-│   │   ├── globals.css (58 B)
-│   │   ├── layout.tsx (981 B)
-│   │   └── page.tsx (4282 B)
+│   │   │           └── route.ts
+│   │   ├── favicon.ico
+│   │   ├── globals.css
+│   │   ├── layout.tsx
+│   │   ├── robots.ts
+│   │   └── sitemap.ts
 │   ├── components/
 │   │   ├── admin/
+│   │   │   ├── CalendarClient.tsx
+│   │   │   ├── DashboardClient.tsx
+│   │   │   ├── InventoryClient.tsx
+│   │   │   └── LiveClient.tsx
+│   │   ├── checkout/
+│   │   │   ├── BookingForm.tsx
+│   │   │   └── StripeCheckout.tsx
 │   │   ├── client/
+│   │   │   ├── LandingClient.tsx
+│   │   │   └── PaqueteCard.tsx
+│   │   ├── crew/
+│   │   │   └── CrewEventClient.tsx
 │   │   ├── forms/
 │   │   ├── layout/
+│   │   ├── medical/
+│   │   │   └── ResultForm.tsx
 │   │   ├── seo/
-│   │   │   └── Analytics.tsx (0 B)
+│   │   │   └── Analytics.tsx
 │   │   └── ui/
+│   │       └── BrandIcons.tsx
 │   ├── lib/
-│   │   ├── brevo.ts (1168 B)
-│   │   ├── cloudinary.ts (0 B)
-│   │   ├── evolution.ts (0 B)
-│   │   ├── gcal.ts (1445 B)
-│   │   ├── groq.ts (1394 B)
-│   │   ├── mercadopago.ts (0 B)
-│   │   ├── mongodb.ts (427 B)
-│   │   ├── stripe.ts (0 B)
-│   │   └── utils.ts (0 B)
+│   │   ├── admin/
+│   │   │   ├── calendar.ts
+│   │   │   ├── dashboard.ts
+│   │   │   ├── inventory.ts
+│   │   │   └── live.ts
+│   │   ├── emails/
+│   │   │   └── booking-confirmed.ts
+│   │   ├── medical/
+│   │   │   ├── crypto.ts
+│   │   │   ├── links.ts
+│   │   │   ├── results.ts
+│   │   │   └── reveal-window.ts
+│   │   ├── payments/
+│   │   │   └── stripe.ts
+│   │   ├── auth.ts
+│   │   ├── booking-dates.ts
+│   │   ├── brevo.ts
+│   │   ├── cloudinary.ts
+│   │   ├── evolution.ts
+│   │   ├── gcal.ts
+│   │   ├── groq.ts
+│   │   ├── mercadopago.ts
+│   │   ├── mongodb.ts
+│   │   ├── stripe.ts
+│   │   └── utils.ts
 │   ├── models/
-│   │   ├── Asset.ts (0 B)
-│   │   ├── Booking.ts (325 B)
-│   │   ├── Contract.ts (0 B)
-│   │   ├── Package.ts (264 B)
-│   │   └── Secret.ts (0 B)
+│   │   ├── Asset.ts
+│   │   ├── Booking.ts
+│   │   ├── Contract.ts
+│   │   ├── InventoryMovement.ts
+│   │   ├── Package.ts
+│   │   └── Secret.ts
 │   ├── types/
-│   │   ├── index.d.ts (0 B)
-│   │   └── next-auth.d.ts (0 B)
-│   └── proxy.ts (702 B)
-├── .env.local (0 B)
-├── .gitignore (480 B)
-├── AGENTS.md (679 B)
-├── eslint.config.mjs (465 B)
-├── gen-estructura.mjs (2027 B)
-├── next-env.d.ts (288 B)
-├── next.config.ts (328 B)
-├── package-lock.json (300152 B)
-├── package.json (909 B)
-├── README.md (1450 B)
-├── sentry.client.config.ts (0 B)
-├── sentry.server.config.ts (0 B)
-└── tsconfig.json (670 B)
+│   │   ├── index.d.ts
+│   │   └── next-auth.d.ts
+│   └── proxy.ts
+├── .env.local
+├── .gitignore
+├── AGENTS.md
+├── eslint.config.mjs
+├── next-env.d.ts
+├── next.config.ts
+├── package-lock.json
+├── package.json
+├── postcss.config.mjs
+├── README.md
+└── tsconfig.json
